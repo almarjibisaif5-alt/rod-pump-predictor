@@ -5,17 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rod-Pump Performance Predictor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: engineering tool, calm and exact, like a field calculation sheet
    IDEA: a well's operating card: inputs on the left, the live answer large on the right
    PICTURE: the rate-versus-speed curve with the fillage line and the reservoir ceiling
-   COLOUR and TYPE: white ground, deep ink, teal for production, red for wasted strokes; Overpass
+   COLOUR and TYPE: cobalt blueprint hero with plus-grid, white cards, cobalt for production, one red accent; Sora + Inter
    LAYOUT: tabs for three tools; inputs column + result column; stacks below 760px */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1720);--panel:light-dark(#f1f5f8,#18232e);--ink:light-dark(#14213d,#e8eef4);--mute:light-dark(#5b6b7f,#9fb0c2);--line:light-dark(#d5dde5,#2b3a48);--teal:light-dark(#1f8a80,#3fb7aa);--red:light-dark(#c8553d,#e2775f);--amber:light-dark(#b9791f,#e6a94a)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1633);--page:light-dark(#eef2fb,#081025);--panel:light-dark(#f2f5fc,#132149);--ink:light-dark(#0f1e46,#e8eefc);--mute:light-dark(#5a6788,#9fb0d6);--line:light-dark(#d9e1f2,#24366b);--teal:light-dark(#1e52cf,#6e95ff);--red:light-dark(#e3262b,#ff6b6f);--amber:light-dark(#b9791f,#e6a94a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,Inter,sans-serif}
 h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
 .wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,16px)}
 .scroll{overflow-x:auto}
@@ -24,27 +25,35 @@ h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
 </head>
 <body>
 <style>
-header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between;margin-bottom:18px}
-header h1{font-size:clamp(28px,4vw,42px);font-weight:800}
-header p{margin:4px 0 0;color:var(--mute);max-width:70ch}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:20px}
-.tabs button{font:600 16px Overpass,sans-serif;color:var(--mute);background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;min-height:44px;cursor:pointer}
-.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--teal)}
-.tabs button:focus-visible,input:focus-visible,select:focus-visible,.btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.hero{position:relative;color:#fff;text-align:center;padding:clamp(26px,4vw,48px) max(4vw,16px) 92px;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M16 12v8M12 16h8' stroke='%23ffffff' stroke-opacity='.22' stroke-width='1.2'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 40%,#2f63ee 0%,#1e4fc9 45%,#132f86 80%,#0d1f49 100%)}
+.hero h1{font-size:clamp(30px,4.6vw,50px);font-weight:700;line-height:1.08;margin:0 auto;max-width:22ch}
+.hero p{margin:10px auto 0;max-width:62ch;color:rgba(255,255,255,.82);font-size:16px}
+.hero svg.jack{display:block;margin:18px auto 0;width:min(340px,80vw);height:auto}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:22px auto 0}
+.tabs button{position:relative;font:600 15px Inter,sans-serif;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:10px 18px;min-height:44px;cursor:pointer}
+.tabs button[aria-selected=true]{background:#fff;color:#1e4fc9;border-color:#fff}
+.tabs button[aria-selected=true]::before{content:"";position:absolute;left:50%;top:-11px;margin-left:-5px;border:5px solid transparent;border-top:7px solid #e3262b}
+.tabs button:focus-visible,input:focus-visible,select:focus-visible,.btn:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.sheet{position:relative;margin:-64px auto 40px;background:var(--bg);border-radius:18px;box-shadow:0 10px 40px rgba(13,31,73,.14)}
 </style>
-<div class="wrap">
-<header>
-  <div>
-    <h1>Rod-Pump Performance Predictor</h1>
-    <p>Type the inputs; the models from the report give the result. Starts at well SWO (Pertamina EP Cepu). PNGE5112, Group 1.</p>
-  </div>
-</header>
-<nav class="tabs" role="tablist">
-  <button role="tab" id="t-well" aria-selected="true">1. Well model</button>
-  <button role="tab" id="t-fill" aria-selected="false">2. Fillage screening</button>
-  <button role="tab" id="t-rate" aria-selected="false">3. Rate from settings</button>
-  <button role="tab" id="t-help" aria-selected="false">How to use</button>
-</nav>
+<div class="hero">
+  <h1>Rod-Pump Performance Predictor</h1>
+  <p>Type the inputs; the models from our report give the result. Starts at well SWO (Pertamina EP Cepu). PNGE5112, Group 1.</p>
+  <svg class="jack" viewBox="0 0 340 110" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <g stroke-opacity=".35" stroke-dasharray="3 5"><circle cx="232" cy="56" r="40"/><path d="M20 100h300"/></g>
+    <path d="M60 100h190"/><path d="M150 100l20-62 20 62"/><path d="M95 38h175"/><path d="M270 30c14 4 20 14 20 22s-6 16-20 18v-40z"/>
+    <path d="M288 52v48"/><rect x="281" y="88" width="14" height="12" rx="2"/><circle cx="110" cy="74" r="14"/><path d="M110 74l-14-36"/>
+    <path d="M70 100v-18h26v18"/><circle cx="170" cy="38" r="4" fill="#e3262b" stroke="none"/>
+  </svg>
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="t-well" aria-selected="true">1. Well model</button>
+    <button role="tab" id="t-fill" aria-selected="false">2. Fillage screening</button>
+    <button role="tab" id="t-rate" aria-selected="false">3. Rate from settings</button>
+    <button role="tab" id="t-help" aria-selected="false">How to use</button>
+  </nav>
+</div>
+<div class="wrap sheet">
 
 <style>
 .grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}
@@ -53,9 +62,9 @@ header p{margin:4px 0 0;color:var(--mute);max-width:70ch}
 .inputs h3{font-size:14px;color:var(--mute);font-weight:600;margin:14px 0 6px}
 .inputs h3:first-child{margin-top:0}
 .f{display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:8px;align-items:center;margin-bottom:8px;font-size:15px}
-.f input,.f select{font:16px Overpass,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%;text-align:right}
+.f input,.f select{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%;text-align:right}
 .range{grid-column:1/-1;width:100%;accent-color:var(--teal);margin:0 0 4px}
-.btn{font:600 15px Overpass,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-height:44px;cursor:pointer}
+.btn{font:600 15px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-height:44px;cursor:pointer}
 .big{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:baseline}
 .big .v{font-size:clamp(44px,7vw,68px);font-weight:800;color:var(--teal);line-height:1}
 .big .u{font-size:18px;color:var(--mute)}
@@ -212,7 +221,7 @@ function drawChart(o,r){const s=$("chart"),W=s.clientWidth,H=s.clientHeight;if(!
 
 function drawTornado(o){const q0=solve(o).q;const rows=TOR.map(([l,k,a,b])=>({l,lo:solve({...o,[k]:a}).q-q0,hi:solve({...o,[k]:b}).q-q0})).sort((x,y)=>Math.abs(y.hi-y.lo)-Math.abs(x.hi-x.lo));
  const mx=Math.max(1,...rows.map(r=>Math.max(Math.abs(r.lo),Math.abs(r.hi))));const pos=v=>`left:${v<0?50+v/mx*50:50}%;width:${Math.abs(v)/mx*50}%`;
- $("tornado").innerHTML=rows.map(r=>`<div class="bar"><span>${r.l}</span><div class="track"><i style="${pos(r.lo)};background:#9aa5b1"></i><i style="${pos(r.hi)};background:var(--teal)"></i><span class="mid"></span></div><em>${f1(Math.abs(r.hi-r.lo),0)} bbl/d</em></div>`).join("")}
+ $("tornado").innerHTML=rows.map(r=>`<div class="bar"><span>${r.l}</span><div class="track"><i style="${pos(r.lo)};background:#a9bbe8"></i><i style="${pos(r.hi)};background:var(--teal)"></i><span class="mid"></span></div><em>${f1(Math.abs(r.hi-r.lo),0)} bbl/d</em></div>`).join("")}
 
 function runWell(){const o=read();if(o.D_perf<o.D_pump){$("verdict").textContent="Mid-perforation depth must be below the pump depth.";$("verdict").className="verdict warn";return}
  const r=solve(o),b=best(o);$("qv").textContent=f1(r.q,0);$("qo").textContent=f1(r.qo,1);
