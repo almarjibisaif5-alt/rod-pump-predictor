@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rod-Pump Performance Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: engineering tool, calm and exact, like a field calculation sheet
+   IDEA: a well's operating card: inputs on the left, the live answer large on the right
+   PICTURE: the rate-versus-speed curve with the fillage line and the reservoir ceiling
+   COLOUR and TYPE: white ground, deep ink, teal for production, red for wasted strokes; Overpass
+   LAYOUT: tabs for three tools; inputs column + result column; stacks below 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1720);--panel:light-dark(#f1f5f8,#18232e);--ink:light-dark(#14213d,#e8eef4);--mute:light-dark(#5b6b7f,#9fb0c2);--line:light-dark(#d5dde5,#2b3a48);--teal:light-dark(#1f8a80,#3fb7aa);--red:light-dark(#c8553d,#e2775f);--amber:light-dark(#b9791f,#e6a94a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,16px)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between;margin-bottom:18px}
+header h1{font-size:clamp(28px,4vw,42px);font-weight:800}
+header p{margin:4px 0 0;color:var(--mute);max-width:70ch}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:20px}
+.tabs button{font:600 16px Overpass,sans-serif;color:var(--mute);background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;min-height:44px;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--teal)}
+.tabs button:focus-visible,input:focus-visible,select:focus-visible,.btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+</style>
+<div class="wrap">
+<header>
+  <div>
+    <h1>Rod-Pump Performance Predictor</h1>
+    <p>Type the inputs; the models from the report give the result. Starts at well SWO (Pertamina EP Cepu). PNGE5112, Group 1.</p>
+  </div>
+</header>
+<nav class="tabs" role="tablist">
+  <button role="tab" id="t-well" aria-selected="true">1. Well model</button>
+  <button role="tab" id="t-fill" aria-selected="false">2. Fillage screening</button>
+  <button role="tab" id="t-rate" aria-selected="false">3. Rate from settings</button>
+  <button role="tab" id="t-help" aria-selected="false">How to use</button>
+</nav>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.inputs{background:var(--panel);border-radius:12px;padding:16px 18px}
+.inputs h3{font-size:14px;color:var(--mute);font-weight:600;margin:14px 0 6px}
+.inputs h3:first-child{margin-top:0}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:8px;align-items:center;margin-bottom:8px;font-size:15px}
+.f input,.f select{font:16px Overpass,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%;text-align:right}
+.range{grid-column:1/-1;width:100%;accent-color:var(--teal);margin:0 0 4px}
+.btn{font:600 15px Overpass,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-height:44px;cursor:pointer}
+.big{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:baseline}
+.big .v{font-size:clamp(44px,7vw,68px);font-weight:800;color:var(--teal);line-height:1}
+.big .u{font-size:18px;color:var(--mute)}
+.verdict{margin:10px 0 16px;padding:10px 14px;border-radius:10px;background:var(--panel);font-size:15px}
+.verdict.warn{background:color-mix(in srgb,var(--red) 14%,var(--bg))}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.kpi b{display:block;font-size:clamp(17px,2vw,22px);line-height:1.2;overflow-wrap:anywhere}
+.kpi span{font-size:13px;color:var(--mute)}
+.fig{position:relative;height:320px;margin-top:8px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{font-size:13px;color:var(--mute);margin:6px 0 0}
+.bars{display:grid;gap:6px;margin-top:8px}
+.bar{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14px}
+.track{position:relative;height:18px}
+.track i{position:absolute;top:0;bottom:0;border-radius:3px}
+.track .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--mute)}
+.bar em{font-style:normal;text-align:right;white-space:nowrap}
+section[hidden]{display:none}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+</style>
+
+<!-- ============ 1. WELL MODEL ============ -->
+<section id="p-well">
+<div class="grid">
+  <form class="inputs" id="wf" onsubmit="return false">
+    <h3>Pump settings</h3>
+    <label class="f">Pumping speed, SPM<input id="N" type="number" step="0.1" min="1" max="25"></label>
+    <input class="range" id="Nr" type="range" min="2" max="20" step="0.1" aria-label="Pumping speed slider">
+    <label class="f">Stroke length, in<input id="S" type="number" step="1" min="10" max="300"></label>
+    <label class="f">Plunger diameter, in<select id="Dp"><option>1.06</option><option>1.25</option><option>1.5</option><option>1.75</option><option>2</option><option>2.25</option><option>2.5</option><option>2.75</option></select></label>
+    <label class="f">Pump efficiency factor<input id="pump_eff" type="number" step="0.01" min="0.2" max="1"></label>
+    <h3>Reservoir and fluid</h3>
+    <label class="f">Reservoir pressure, psi<input id="Pr" type="number" step="5" min="50"></label>
+    <label class="f">Productivity index, bbl/d/psi<input id="J" type="number" step="0.01" min="0.01"></label>
+    <label class="f">Water cut, fraction<input id="wc" type="number" step="0.01" min="0" max="0.99"></label>
+    <label class="f">Oil specific gravity<input id="SG_oil" type="number" step="0.005" min="0.7" max="1"></label>
+    <h3>Well and unit</h3>
+    <label class="f">Pump depth, ft<input id="D_pump" type="number" step="10" min="200"></label>
+    <label class="f">Mid-perforation depth, ft<input id="D_perf" type="number" step="10" min="200"></label>
+    <label class="f">Rod size, in<select id="rod"><option>0.625</option><option>0.75</option><option selected>0.875</option><option>1</option></select></label>
+    <label class="f">Casing-head pressure, psi<input id="Pc" type="number" step="5" min="0"></label>
+    <label class="f">Tubing-head pressure, psi<input id="Pthp" type="number" step="5" min="0"></label>
+    <label class="f">Gearbox rating, in-lb<input id="gearbox" type="number" step="1000" min="1000"></label>
+    <label class="f">Structure rating, lb<input id="structure" type="number" step="100" min="1000"></label>
+    <button class="btn" type="button" id="reset">Reset to well SWO</button>
+  </form>
+  <div>
+    <div class="big"><span class="v" id="qv">176</span><span class="u">bbl/d liquid</span><span class="v" id="qo" style="font-size:clamp(28px,4vw,40px);color:var(--ink)">15.9</span><span class="u">STB/d oil</span></div>
+    <div class="verdict" id="verdict"></div>
+    <div class="kpis" id="kpis"></div>
+    <h2 style="font-size:20px">Rate and fillage against pumping speed</h2>
+    <div class="fig"><svg id="chart" role="img" aria-label="Liquid rate and pump fillage against pumping speed"></svg></div>
+    <p class="cap">Teal: liquid rate. Red: pump fillage. Dashed: reservoir limit. Dot: your speed. Where the teal line goes flat, more speed only lowers fillage.</p>
+    <h2 style="font-size:20px;margin-top:22px">Sensitivity: change in rate for each parameter</h2>
+    <div class="bars" id="tornado"></div>
+    <p class="cap">Grey: low value. Teal: high value. Same ranges as the report's tornado chart.</p>
+  </div>
+</div>
+</section>
+
+<!-- ============ 2. FILLAGE ============ -->
+<section id="p-fill" hidden>
+<div class="grid">
+  <form class="inputs" onsubmit="return false">
+    <h3>One well</h3>
+    <label class="f">Pumping speed, SPM<input id="fs" type="number" value="6.24" step="0.1" min="0.5"></label>
+    <label class="f">Pump fillage, %<input id="ff" type="number" value="14.7" step="1" min="0" max="100"></label>
+    <p class="cap">Starts at NK-82. Use the controller's average fillage over a day or more.</p>
+  </form>
+  <div>
+    <div class="big"><span class="v" id="fw" style="color:var(--red)">85%</span><span class="u">of strokes lift no liquid</span></div>
+    <div class="verdict" id="fv"></div>
+    <div class="kpis" id="fk"></div>
+    <h2 style="font-size:20px;margin-top:10px">NK field wells (report data)</h2>
+    <div class="scroll"><table id="nk"></table></div>
+  </div>
+</div>
+</section>
+
+<!-- ============ 3. RATE ============ -->
+<section id="p-rate" hidden>
+<div class="grid">
+  <form class="inputs" onsubmit="return false">
+    <h3>Pump settings of any well</h3>
+    <label class="f">Plunger diameter, in<input id="rD" type="number" value="1.75" step="0.25" min="1"></label>
+    <label class="f">Stroke length, in<input id="rS" type="number" value="74" step="1" min="10"></label>
+    <label class="f">Pumping speed, SPM<input id="rN" type="number" value="11" step="0.1" min="1"></label>
+    <label class="f">Measured rate, bbl/d (optional)<input id="rQ" type="number" value="176.13" step="1" min="0"></label>
+  </form>
+  <div>
+    <div class="big"><span class="v" id="rr">207</span><span class="u">bbl/d estimated (log-linear model)</span></div>
+    <div class="verdict" id="rv"></div>
+    <div class="kpis" id="rk"></div>
+    <h2 style="font-size:20px;margin-top:10px">The 15 published wells behind the model</h2>
+    <div class="scroll"><table id="pw"></table></div>
+    <p class="cap">Log-linear model: R² 0.77 on 14 wells; about 29% error on a well left out of the fit. Use it for screening, not design.</p>
+  </div>
+</div>
+</section>
+
+<!-- ============ HELP ============ -->
+<section id="p-help" hidden>
+<style>.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr)}}.steps div{background:var(--panel);border-radius:12px;padding:16px}.steps h3{font-size:19px;margin-bottom:6px}.steps p{margin:0 0 8px}</style>
+<div class="steps">
+  <div><h3>Why use it</h3><p>Reservoir conditions change, but pump settings are usually set once. The platform lets anyone test a new speed, stroke, plunger or reservoir pressure in seconds, before touching the well.</p></div>
+  <div><h3>How to use it</h3><p>1. Pick a tool from the tabs.</p><p>2. Type your well's numbers (or keep well SWO).</p><p>3. Read the result, the verdict and the chart. Change one number at a time to see its effect.</p></div>
+  <div><h3>What you get</h3><p>Liquid and oil rate, pump fillage, pump- or reservoir-limited, best speed for 85% fillage, loads and energy, a sensitivity ranking, wasted strokes, and a rate estimate from plunger, stroke and speed.</p></div>
+</div>
+<p class="cap" style="margin-top:16px">This page runs the same equations as the Python platform (app.py and rodpump_model.py). Check: with well SWO it shows 176 bbl/d, 332 psi flowing pressure, 100% fillage, reservoir limit 254 bbl/d and best speed about 15.8 SPM.</p>
+</section>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const SWO={Pr:536.5,J:0.86,D_perf:2158.9,D_pump:1689.72,wc:0.91,SG_oil:0.839,SG_water:1.0,Pc:20,Pthp:100,S:74,N:11,Dp:1.75,rod:0.875,gearbox:320000,structure:24600,pump_eff:0.623,slip_coef:0.002067};
+const ROD={0.625:[0.307,1.164],0.75:[0.442,1.634],0.875:[0.601,2.224],1:[0.785,2.904]};
+const E=30e6,SURF=0.745,MINSUB=50;
+const grad=p=>0.433*(p.wc*p.SG_water+(1-p.wc)*p.SG_oil);
+function pump(p,pip){const g=grad(p),G=g/0.433,L=p.D_pump,Ap=Math.PI/4*p.Dp**2,[Ar,wr]=ROD[p.rod],Wr=wr*L,a=p.S*p.N**2/70500,h=Math.max((pip-p.Pc)/g,0),dP=p.Pthp+g*(L-h),Fo=dP*Ap,er=Fo*L*12/(E*Ar),ep=40.8*L**2*a/E,Sp=p.S+ep-er,q=0.1166*Sp*p.N*p.Dp**2*p.pump_eff-p.slip_coef*dP;return{g,G,Wr,a,h,Fo,Sp,q:Math.max(q,0)}}
+function solve(o){const p={...SWO,...o},g=grad(p),dz=p.D_perf-p.D_pump,pwfOf=x=>x+g*dz,inf=x=>Math.max(p.J*(p.Pr-pwfOf(x)),0);
+ const pmin=p.Pc+g*MINSUB,pm0=pump(p,pmin);let pip,q,fill,lim,pm;
+ if(pm0.q>=inf(pmin)){pip=pmin;q=inf(pmin);fill=pm0.q>0?q/pm0.q:0;lim="Reservoir";pm=pm0}
+ else{let lo=pmin,hi=p.Pr-g*dz;for(let i=0;i<70;i++){const mid=(lo+hi)/2;if(pump(p,mid).q>inf(mid))hi=mid;else lo=mid}pip=(lo+hi)/2;pm=pump(p,pip);q=inf(pip);fill=1;lim="Pump"}
+ const buoy=pm.Wr*(1-0.128*pm.G),PPRL=pm.Fo*fill+buoy+pm.Wr*pm.a,MPRL=buoy-pm.Wr*pm.a,PT=(PPRL-0.95*MPRL)*p.S/2;
+ const net=p.D_pump-pm.h+p.Pthp/g,hhp=7.36e-6*q*pm.G*net,fhp=6.31e-7*pm.Wr*p.S*p.N,mhp=(hhp+fhp)/SURF;
+ return{q,qo:q*(1-p.wc),fill,lim,pwf:pwfOf(pip),pip,qlim:inf(pmin),PPRL,MPRL,PT,gb:PT/p.gearbox,st:PPRL/p.structure,kwh:q>0?mhp*0.7457*24/q:NaN,PD:0.1166*p.S*p.N*p.Dp**2,Sp:pm.Sp}}
+function best(o){let rows=[];for(let n=4;n<=16.001;n+=0.1){const r=solve({...o,N:n});if(r.fill>=0.85-1e-9)rows.push({n,...r})}if(!rows.length)return null;const m=Math.max(...rows.map(r=>r.q));return rows.find(r=>r.q>=m*0.9995)}
+const TOR=[["Plunger diameter, in","Dp",1.5,2],["Pumping speed, SPM","N",9,13],["Stroke length, in","S",64,86],["Pump efficiency","pump_eff",0.53,0.72],["Reservoir pressure, psi","Pr",456,617],["Pump setting depth, ft","D_pump",1520,1860],["Productivity index","J",0.73,0.99],["Water cut","wc",0.85,0.95]];
+const keys=["N","S","Dp","pump_eff","Pr","J","wc","SG_oil","D_pump","D_perf","rod","Pc","Pthp","gearbox","structure"];
+const f1=(x,d=1)=>Number.isFinite(x)?x.toLocaleString("en-US",{maximumFractionDigits:d,minimumFractionDigits:d}):"–";
+function fillForm(o){keys.forEach(k=>{$(k).value=o[k]});$("Nr").value=o.N}
+function read(){const o={};keys.forEach(k=>{const v=parseFloat($(k).value);if(Number.isFinite(v))o[k]=v});return o}
+function kpis(el,arr){el.innerHTML=arr.map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("")}
+
+function drawChart(o,r){const s=$("chart"),W=s.clientWidth,H=s.clientHeight;if(!W)return;const small=W<520,m={l:small?38:52,r:small?34:48,t:14,b:34},w=W-m.l-m.r,h=H-m.t-m.b;
+ const pts=[];for(let n=2;n<=20.001;n+=0.25){const x=solve({...o,N:n});pts.push([n,x.q,x.fill*100])}
+ const qmax=Math.max(r.qlim,...pts.map(p=>p[1]))*1.12,X=n=>m.l+(n-2)/18*w,Y=q=>m.t+h-q/qmax*h,Y2=f=>m.t+h-f/140*h;
+ let g="";const step=qmax>600?200:qmax>250?100:50;
+ for(let q=0;q<=qmax;q+=step)g+=`<line x1="${m.l}" x2="${m.l+w}" y1="${Y(q)}" y2="${Y(q)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(q)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${q}</text>`;
+ for(let n=2;n<=20;n+=small?6:2)g+=`<text x="${X(n)}" y="${m.t+h+18}" text-anchor="middle" font-size="12" fill="var(--mute)">${n}</text>`;
+ if(!small)for(let f=0;f<=100;f+=25)g+=`<text x="${m.l+w+6}" y="${Y2(f)+4}" font-size="12" fill="var(--red)">${f}%</text>`;
+ g+=`<text x="${m.l+w/2}" y="${H-2}" text-anchor="middle" font-size="12" fill="var(--mute)">Pumping speed, SPM</text>`;
+ g+=`<line x1="${m.l}" x2="${m.l+w}" y1="${Y(r.qlim)}" y2="${Y(r.qlim)}" stroke="var(--mute)" stroke-dasharray="5 4"/>`;
+ g+=`<line x1="${m.l}" x2="${m.l+w}" y1="${Y2(85)}" y2="${Y2(85)}" stroke="var(--red)" stroke-dasharray="2 4" opacity=".6"/>`;
+ g+=`<polyline fill="none" stroke="var(--red)" stroke-width="2" points="${pts.map(p=>X(p[0])+","+Y2(p[2])).join(" ")}"/>`;
+ g+=`<polyline fill="none" stroke="var(--teal)" stroke-width="3" points="${pts.map(p=>X(p[0])+","+Y(p[1])).join(" ")}"/>`;
+ const cx=X(Math.min(Math.max(o.N,2),20));g+=`<circle cx="${cx}" cy="${Y(r.q)}" r="6" fill="var(--ink)"/>`;
+ s.innerHTML=g}
+
+function drawTornado(o){const q0=solve(o).q;const rows=TOR.map(([l,k,a,b])=>({l,lo:solve({...o,[k]:a}).q-q0,hi:solve({...o,[k]:b}).q-q0})).sort((x,y)=>Math.abs(y.hi-y.lo)-Math.abs(x.hi-x.lo));
+ const mx=Math.max(1,...rows.map(r=>Math.max(Math.abs(r.lo),Math.abs(r.hi))));const pos=v=>`left:${v<0?50+v/mx*50:50}%;width:${Math.abs(v)/mx*50}%`;
+ $("tornado").innerHTML=rows.map(r=>`<div class="bar"><span>${r.l}</span><div class="track"><i style="${pos(r.lo)};background:#9aa5b1"></i><i style="${pos(r.hi)};background:var(--teal)"></i><span class="mid"></span></div><em>${f1(Math.abs(r.hi-r.lo),0)} bbl/d</em></div>`).join("")}
+
+function runWell(){const o=read();if(o.D_perf<o.D_pump){$("verdict").textContent="Mid-perforation depth must be below the pump depth.";$("verdict").className="verdict warn";return}
+ const r=solve(o),b=best(o);$("qv").textContent=f1(r.q,0);$("qo").textContent=f1(r.qo,1);
+ let t=r.fill<0.85?`Reservoir-limited: fillage ${f1(r.fill*100,0)}%. Lower the speed.`:`Pump-limited: fillage 100%; more speed or a bigger plunger adds rate up to ${f1(r.qlim,0)} bbl/d.`;
+ if(b)t+=` Best speed for at least 85% fillage: ${f1(b.n,1)} SPM, giving ${f1(b.q,0)} bbl/d.`;
+ if(r.gb>1||r.st>1)t+=" Warning: the unit is overloaded.";
+ $("verdict").textContent=t;$("verdict").className="verdict"+(r.fill<0.85||r.gb>1||r.st>1?" warn":"");
+ kpis($("kpis"),[[f1(r.fill*100,0)+"%","Pump fillage"],[r.lim,"Limited by"],[f1(r.pwf,0)+" psi","Flowing BHP"],[f1(r.qlim,0),"Reservoir limit, bbl/d"],[f1(r.PD,1),"Displacement, bbl/d"],[f1(r.gb*100,0)+"%","Gearbox load"],[f1(r.st*100,0)+"%","Structure load"],[f1(r.kwh,2),"kWh per bbl"]]);
+ drawChart(o,r);drawTornado(o)}
+
+keys.forEach(k=>$(k).addEventListener("input",()=>{if(k==="N")$("Nr").value=$("N").value;runWell()}));
+$("Nr").addEventListener("input",()=>{$("N").value=$("Nr").value;runWell()});
+$("reset").addEventListener("click",()=>{fillForm(SWO);runWell()});
+const ro=new ResizeObserver(()=>runWell());ro.observe($("chart"));
+
+// fillage screening
+const NK=[["NK-7",4.45,33.1],["NK-68",4.83,70.0],["NK-77",5.56,69.1],["NK-82",6.24,14.7],["NK-86",6.89,20.3],["NK-91",5.98,85.4],["NK-93",5.02,19.7]];
+function diag(spm,fill){const filled=spm*fill/100,wasted=1-fill/100,s85=filled/0.85;let st,act;
+ if(fill>=85){st="Pump-limited";act="Speed can rise in small steps while fillage stays above 85%. Confirm submergence with a fluid-level survey."}
+ else if(fill>=65){st="Near the limit";act="Hold the speed and check again monthly; inflow may be declining."}
+ else{st="Reservoir-limited";act=`After ruling out gas and leakage, lower the speed in steps of about 1 SPM towards ${f1(s85,1)} SPM and watch fillage.`}
+ return{filled,wasted,s85,st,act}}
+function runFill(){const spm=parseFloat($("fs").value)||0,fill=Math.min(Math.max(parseFloat($("ff").value)||0,0),100),d=diag(spm,fill);
+ $("fw").textContent=f1(d.wasted*100,0)+"%";$("fv").textContent=d.st+". "+d.act;$("fv").className="verdict"+(fill<70?" warn":"");
+ kpis($("fk"),[[f1(d.filled,2),"Filled strokes/min"],[f1(d.s85,1)+" SPM","Speed for 85% fillage"],[d.st,"Status"],[f1(spm,1),"Current SPM"]])}
+$("nk").innerHTML="<tr><th>Well</th><th class=n>Mean SPM</th><th class=n>Fillage</th><th class=n>Wasted strokes</th><th class=n>SPM for 85%</th><th>Status</th></tr>"+NK.slice().sort((a,b)=>a[2]-b[2]).map(([w,s,f])=>{const d=diag(s,f);return`<tr><td>${w}</td><td class=n>${f1(s,2)}</td><td class=n>${f1(f,1)}%</td><td class=n>${f1(d.wasted*100,0)}%</td><td class=n>${f1(d.s85,1)}</td><td>${d.st}</td></tr>`}).join("");
+["fs","ff"].forEach(k=>$(k).addEventListener("input",runFill));
+
+// rate from settings
+const PW=[["SWO",1.75,74,11,176.13],["A-1",1.75,67,12.75,235],["A-2",1.75,74,13.2,264],["Z-1",2,85,9.51,294],["Z-2",2,102,8.71,327],["AH-052",2.25,120,5,264],["X",2.25,54,7,90],["Sumur-Z",2.25,100,6,156],["Sumur-F",2.25,120,5,104],["Sumur-M",2.25,120,4,168],["EP",2.25,168,10,667.6],["Field well 1",2.25,123,6.91,176],["Field well 2",2.25,168,5.54,398],["HPU well",1.5,120,5,120]];
+const B=[-4.07437,0.763669,1.371459,1.283987];
+function runRate(){const D=parseFloat($("rD").value),S=parseFloat($("rS").value),N=parseFloat($("rN").value),Q=parseFloat($("rQ").value);
+ if(!(D>0&&S>0&&N>0))return;const PD=0.1166*S*N*D*D,qr=Math.exp(B[0]+B[1]*Math.log(D)+B[2]*Math.log(S)+B[3]*Math.log(N));
+ $("rr").textContent=f1(qr,0);const arr=[[f1(PD,0),"Displacement, bbl/d"],[f1(0.673*PD,0),"Median-efficiency rate, bbl/d"],[f1(qr,0),"Log-linear rate, bbl/d"]];
+ if(Q>0){const ev=Q/PD;arr.push([f1(ev*100,0)+"%","Volumetric efficiency"]);$("rv").textContent=ev<0.7?"Efficiency below the 70% reference: check with a dynamometer card for leakage, gas or over-displacement.":"Efficiency at or above the 70% reference.";$("rv").className="verdict"+(ev<0.7?" warn":"")}
+ else{arr.push(["–","Add a measured rate for efficiency"]);$("rv").textContent="Add the measured rate to check the pump efficiency.";$("rv").className="verdict"}
+ kpis($("rk"),arr)}
+$("pw").innerHTML="<tr><th>Well</th><th class=n>Plunger, in</th><th class=n>Stroke, in</th><th class=n>SPM</th><th class=n>Measured q</th><th class=n>PD</th><th class=n>Ev</th></tr>"+PW.map(([w,d,s,n,q])=>{const pd=0.1166*s*n*d*d;return`<tr><td>${w}</td><td class=n>${d}</td><td class=n>${s}</td><td class=n>${n}</td><td class=n>${f1(q,0)}</td><td class=n>${f1(pd,0)}</td><td class=n>${f1(q/pd*100,0)}%</td></tr>`}).join("")+`<tr><td>HCP</td><td class=n>n/s</td><td class=n>150</td><td class=n>6</td><td class=n>237</td><td class=n>792</td><td class=n>30%</td></tr>`;
+["rD","rS","rN","rQ"].forEach(k=>$(k).addEventListener("input",runRate));
+
+// tabs
+const tabs=["well","fill","rate","help"];
+function show(t){tabs.forEach(x=>{$("p-"+x).hidden=x!==t;$("t-"+x).setAttribute("aria-selected",x===t)});if(t==="well")runWell();try{localStorage.setItem("rpp-tab",t)}catch(e){}}
+tabs.forEach(t=>$("t-"+t).addEventListener("click",()=>show(t)));
+fillForm(SWO);runFill();runRate();let st="well";try{st=localStorage.getItem("rpp-tab")||"well"}catch(e){}show(tabs.includes(st)?st:"well");
+}
+</script>
+</body>
+</html>
