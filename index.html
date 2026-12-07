@@ -29,7 +29,7 @@ h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M16 12v8M12 16h8' stroke='%23ffffff' stroke-opacity='.22' stroke-width='1.2'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 40%,#2f63ee 0%,#1e4fc9 45%,#132f86 80%,#0d1f49 100%)}
 .hero h1{font-size:clamp(30px,4.6vw,50px);font-weight:700;line-height:1.08;margin:0 auto;max-width:22ch}
 .hero p{margin:10px auto 0;max-width:62ch;color:rgba(255,255,255,.82);font-size:16px}
-.hero svg.jack{display:block;margin:18px auto 0;width:min(340px,80vw);height:auto}
+.hero svg.jack{display:block;margin:14px auto 0;width:min(480px,92vw);height:auto}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:22px auto 0}
 .tabs button{position:relative;font:600 15px Inter,sans-serif;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:10px 18px;min-height:44px;cursor:pointer}
 .tabs button[aria-selected=true]{background:#fff;color:#1e4fc9;border-color:#fff}
@@ -40,11 +40,21 @@ h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
 <div class="hero">
   <h1>Rod-Pump Performance Predictor</h1>
   <p>Type the inputs; the models from our report give the result. Starts at well SWO (Pertamina EP Cepu). PNGE5112, Group 1.</p>
-  <svg class="jack" viewBox="0 0 340 110" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <g stroke-opacity=".35" stroke-dasharray="3 5"><circle cx="232" cy="56" r="40"/><path d="M20 100h300"/></g>
-    <path d="M60 100h190"/><path d="M150 100l20-62 20 62"/><path d="M95 38h175"/><path d="M270 30c14 4 20 14 20 22s-6 16-20 18v-40z"/>
-    <path d="M288 52v48"/><rect x="281" y="88" width="14" height="12" rx="2"/><circle cx="110" cy="74" r="14"/><path d="M110 74l-14-36"/>
-    <path d="M70 100v-18h26v18"/><circle cx="170" cy="38" r="4" fill="#e3262b" stroke="none"/>
+  <svg class="jack" id="jack" viewBox="0 0 420 205" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Animated wireframe of a beam pumping unit">
+    <g stroke-opacity=".3" stroke-dasharray="3 5"><circle cx="118" cy="150" r="22"/><path d="M14 198h392"/><path d="M368 20v178"/></g>
+    <path d="M48 198L62 186H384L398 198Z"/><path d="M70 186v-8h300v8"/>
+    <rect x="52" y="160" width="32" height="18" rx="2"/><path d="M58 160v18M78 160v18" stroke-opacity=".5"/><circle cx="90" cy="169" r="5"/><path d="M90 164L112 140M90 174L120 160" stroke-opacity=".6"/>
+    <path d="M98 178v-30q0-14 20-14t20 14v30z"/><path d="M98 160h40" stroke-opacity=".5"/>
+    <path d="M202 184L228 70L254 184"/><path d="M216.3 121.3H239.7"/><path d="M208.5 155.5H247.5"/><path d="M216.3 121.3L247.5 155.5"/>
+    <path d="M262 184V92M272 184V92"/><g stroke-opacity=".7"><path d="M262 96h10"/><path d="M262 105h10"/><path d="M262 114h10"/><path d="M262 123h10"/><path d="M262 132h10"/><path d="M262 141h10"/><path d="M262 150h10"/><path d="M262 159h10"/><path d="M262 168h10"/><path d="M262 177h10"/></g>
+    <g id="crank"><path d="M118 150h22"/><polygon points="107.6,156.0 86.5,162.7 86.5,137.3 107.6,144.0"/><circle cx="140" cy="150" r="2.6" fill="#fff"/></g>
+    <circle cx="118" cy="150" r="4"/>
+    <path id="pitA"/><path id="pitB"/>
+    <g id="beam"><rect x="114" y="60" width="244" height="12" rx="2"/><polyline points="116,61 128,71 140,61 152,71 164,61 176,71 188,61 200,71 212,61 224,71 236,61 248,71 260,61 272,71 284,61 296,71 308,61 320,71 332,61 344,71" stroke-opacity=".55" stroke-width="1"/>
+      <path d="M346.4 36.5L363.8 32.1A140 140 0 0 1 357.8 118.4L341.1 111.7A122 122 0 0 0 346.4 36.5Z"/><path d="M110 72h12v10h-12z"/></g>
+    <circle cx="228" cy="66" r="4.5" fill="#e3262b" stroke="none"/>
+    <path id="cable" d="M368 66V130"/><rect id="carrier" x="360" y="128" width="16" height="4" rx="1"/><path id="rod" d="M368 132V168"/>
+    <path d="M361 168h14v6h-14zM358 174h20v6h-20zM362 180h12v18h-12z"/><path d="M374 186h18" stroke-opacity=".6"/>
   </svg>
   <nav class="tabs" role="tablist">
     <button role="tab" id="t-well" aria-selected="true">1. Well model</button>
@@ -267,6 +277,22 @@ const tabs=["well","fill","rate","help"];
 function show(t){tabs.forEach(x=>{$("p-"+x).hidden=x!==t;$("t-"+x).setAttribute("aria-selected",x===t)});if(t==="well")runWell();try{localStorage.setItem("rpp-tab",t)}catch(e){}}
 tabs.forEach(t=>$("t-"+t).addEventListener("click",()=>show(t)));
 fillForm(SWO);runFill();runRate();let st="well";try{st=localStorage.getItem("rpp-tab")||"well"}catch(e){}show(tabs.includes(st)?st:"well");
+}
+</script>
+<script>
+{
+const C={x:118,y:150},O={x:228,y:66},R=140,rr=22,K=0.17;
+const $=id=>document.getElementById(id), beam=$("beam"), crank=$("crank");
+if(beam){
+ const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const draw=th=>{const ph=-K*Math.sin(th),px=C.x+rr*Math.cos(th),py=C.y+rr*Math.sin(th);
+  const bx=O.x-114*Math.cos(ph)-0*Math.sin(ph),by=O.y-114*Math.sin(ph)+6*Math.cos(ph);
+  beam.setAttribute("transform",`rotate(${ph*180/Math.PI} ${O.x} ${O.y})`);
+  crank.setAttribute("transform",`rotate(${th*180/Math.PI} ${C.x} ${C.y})`);
+  $("pitA").setAttribute("d",`M${px-3} ${py}L${bx-3} ${by+8}`);$("pitB").setAttribute("d",`M${px+3} ${py}L${bx+3} ${by+8}`);
+  const cy=140+R*ph;$("cable").setAttribute("d",`M368 66V${cy}`);$("carrier").setAttribute("y",cy-2);$("rod").setAttribute("d",`M368 ${cy+2}V168`)};
+ if(still)draw(0.6);else{const t0=performance.now();const loop=t=>{draw((t-t0)/1000*1.6);requestAnimationFrame(loop)};requestAnimationFrame(loop)}
+}
 }
 </script>
 </body>
