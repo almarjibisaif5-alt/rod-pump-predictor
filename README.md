@@ -8,7 +8,7 @@ A small web platform: you type the inputs, Python runs the models from the repor
 | File | What it does |
 |---|---|
 | `app.py` | The web page (Streamlit). Inputs, results, charts, downloads. |
-| `rodpump_model.py` | The calculation engine: well model, fillage screening, rate from settings. |
+| `rodpump_model.py` | The calculation engine: well model and fillage screening. |
 | `requirements.txt` | The Python packages the platform needs. |
 | `run_app_windows.bat` | Double-click on Windows to install and start. |
 | `run_app_mac.command` | Double-click on Mac to install and start. |
@@ -43,7 +43,7 @@ Pick a tool in the left menu.
 - *NK field wells*: the seven NK wells from the report, ranked by wasted strokes.
 - *Upload hourly CSV*: a file with columns `well_id, SPM, pump_fillage_pct` (one row per hour). You get a summary per well. Download the example CSV to see the format.
 
-**3. Rate from pump settings**
+
 - Enter plunger size, stroke and speed of any well. You get the theoretical displacement and two rate estimates from the 15 published wells. Add a measured rate to get the volumetric efficiency and a warning if it is below 70%.
 
 ## Put it online (free)

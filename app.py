@@ -20,7 +20,7 @@ plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font
 
 st.sidebar.title("Rod-Pump Predictor")
 st.sidebar.caption("PNGE5112 · Group 1 · real field data only")
-page = st.sidebar.radio("Choose a tool", ["Home", "1. Well model (predict production)", "2. Fillage screening", "3. Rate from pump settings"])
+page = st.sidebar.radio("Choose a tool", ["Home", "1. Well model (predict production)", "2. Fillage screening"])
 
 
 def csv_button(df: pd.DataFrame, name: str, label: str = "Download results (CSV)"):
@@ -32,16 +32,13 @@ if page == "Home":
     st.title("Rod-Pump Performance Predictor")
     st.write("Predict the production of a rod-pumped well under different operating and reservoir "
              "conditions. The platform runs the same Python models as the report.")
-    c1, c2, c3 = st.columns(3)
+    c1, c2 = st.columns(2)
     c1.subheader("1. Well model")
     c1.write("Enter reservoir, well and pump data. Get the liquid and oil rate, pump fillage, "
              "loads, energy, the best pumping speed and a sensitivity chart. Calibrated on well SWO.")
     c2.subheader("2. Fillage screening")
     c2.write("Enter a well's pumping speed and fillage, or upload hourly SCADA data. Get wasted strokes, "
              "whether the well is pump- or reservoir-limited, and the speed for 85% fillage.")
-    c3.subheader("3. Rate from settings")
-    c3.write("Enter plunger size, stroke and speed of any well. Get the theoretical displacement, an "
-             "estimated rate from the 15 published wells and the pump efficiency.")
     st.info("How to use: pick a tool on the left, change the numbers, and read the results. "
             "Every result can be downloaded as a CSV file.")
     st.caption("Models: Equation 1 to 10 of the report. Data: NK field SCADA (7 wells) and 15 published wells.")
@@ -145,7 +142,7 @@ elif page.startswith("1"):
         csv_button(sweep.round(3), "speed_sweep.csv", "Download speed sweep (CSV)")
 
 # ------------------------------------------------------------------ 2. FILLAGE SCREENING
-elif page.startswith("2"):
+else:
     st.title("Fillage screening")
     st.caption("Uses only pumping speed and pump fillage, which every pump-off controller logs.")
     mode = st.radio("Input", ["One well", "NK field wells (report data)", "Upload hourly CSV"], horizontal=True)
@@ -192,33 +189,3 @@ elif page.startswith("2"):
                                     "SPM": [5, 6, 7, 6, 4, 5, 6, 5],
                                     "pump_fillage_pct": [30, 24, 18, 25, 88, 86, 85, 87]})
             csv_button(example, "example_hourly.csv", "Download an example CSV")
-
-# ------------------------------------------------------------------ 3. RATE FROM SETTINGS
-else:
-    st.title("Rate from pump settings")
-    st.caption("Models fitted on 15 published field wells (Equation 10: R² = 0.77; leave-one-out error about 29%).")
-    c1, c2, c3, c4 = st.columns(4)
-    Dp = c1.number_input("Plunger diameter, in", 1.0, 4.0, 1.75, 0.25)
-    S = c2.number_input("Stroke length, in", 20.0, 300.0, 74.0, 1.0)
-    N = c3.number_input("Pumping speed, SPM", 1.0, 20.0, 11.0, 0.1)
-    qm = c4.number_input("Measured rate, bbl/d (optional)", 0.0, 5000.0, 0.0, 1.0)
-    out = m.predict_from_settings(Dp, S, N, qm or None)
-    k = st.columns(4)
-    k[0].metric("Theoretical displacement", f"{out['PD']:.0f} bbl/d")
-    k[1].metric("Rate: median efficiency", f"{out['q_median_eff']:.0f} bbl/d")
-    k[2].metric("Rate: log-linear model", f"{out['q_regression']:.0f} bbl/d")
-    if qm:
-        k[3].metric("Volumetric efficiency", f"{out['Ev']*100:.0f}%")
-        (st.warning if out["below_70"] else st.success)(out["note"])
-    pw = pd.DataFrame(m.PUBLISHED_WELLS, columns=["Well", "Plunger, in", "Stroke, in", "SPM", "Measured q, bbl/d"])
-    pw["PD, bbl/d"] = m.displacement(pw["Stroke, in"], pw["SPM"], pw["Plunger, in"]).round(1)
-    pw["Ev, %"] = (pw["Measured q, bbl/d"] / pw["PD, bbl/d"] * 100).round(1)
-    fig, ax = plt.subplots(figsize=(8, 3.8))
-    ax.scatter(pw["PD, bbl/d"], pw["Measured q, bbl/d"], color=TEAL, label="Published wells")
-    xx = np.linspace(0, max(pw["PD, bbl/d"].max(), out["PD"]) * 1.05, 10)
-    for f, ls in [(1.0, "-"), (0.7, "--"), (0.5, ":")]:
-        ax.plot(xx, f * xx, color=GREY, ls=ls, lw=1, label=f"Ev {int(f*100)}%")
-    ax.scatter([out["PD"]], [qm or out["q_regression"]], color=RED, s=80, marker="*", zorder=5, label="Your well")
-    ax.set_xlabel("Theoretical displacement, bbl/d"); ax.set_ylabel("Production, bbl/d"); ax.legend(frameon=False, fontsize=9)
-    st.pyplot(fig)
-    st.dataframe(pw, use_container_width=True, hide_index=True)
